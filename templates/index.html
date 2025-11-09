@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Signing Server</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; }
+    .card { max-width: 780px; margin: 0 auto 1.5rem; padding: 1.25rem; border: 1px solid #ddd; border-radius: 12px; }
+    h1, h2 { margin: 0 0 .5rem; }
+    form { margin-top: .75rem; }
+    input[type=file] { margin-bottom: .75rem; }
+    .row { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .btn { background: #111; color: #fff; padding: .6rem .9rem; border-radius: 10px; border: none; cursor: pointer; }
+    .btn.secondary { background: #555; }
+    .muted { color: #666; font-size: .9rem; }
+    .ok { color: #0a7b27; }
+    .err { color: #b00020; }
+    .flash { margin: .5rem 0; }
+    .metadata { margin-top: .75rem; padding: .75rem; border: 1px dashed #aaa; border-radius: 10px; background: #f9f9f9; }
+    .metadata h3 { margin-top: 0; font-size: 1rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+    th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid #ddd; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Signing Server</h1>
+    <p class="muted">
+      PKCS#7 signatures (.p7s / .p7m) with SHA-256.<br>
+      <strong>Signer CN:</strong> {{ cert_cn }}<br>
+      {% if intermediates %}
+        <strong>Embedded intermediates:</strong>
+        <ul>
+          {% for icn in intermediates %}
+            <li>{{ icn }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <em>No intermediates embedded.</em>
+      {% endif %}
+    </p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="flash {{ category }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="row">
+      <!-- Signing Form -->
+      <form action="{{ url_for('sign') }}" method="post" enctype="multipart/form-data">
+        <h2>Sign a file</h2>
+        <input type="file" name="file" required />
+        <label><input type="checkbox" name="attach" /> Create attached signature (.p7m)</label><br>
+        <div><button class="btn" type="submit">Sign & Download</button></div>
+        <p class="muted">Allowed: {{ allowed }}</p>
+
+        {% if last_sign %}
+        <div class="metadata">
+          <h3>Last Signed File Metadata</h3>
+          <table>
+            <tr><th>File</th><td>{{ last_sign.signed_file }}</td></tr>
+            <tr><th>Signer CN</th><td>{{ last_sign.signer }}</td></tr>
+            <tr><th>Signer Subject</th><td>{{ last_sign.signer_subject }}</td></tr>
+            <tr><th>Issuer CN</th><td>{{ last_sign.issuer }}</td></tr>
+            <tr><th>Issuer Subject</th><td>{{ last_sign.issuer_subject }}</td></tr>
+            <tr><th>Serial Number</th><td>{{ last_sign.serial_number }}</td></tr>
+            <tr><th>Signature Algorithm</th><td>{{ last_sign.signature_algorithm }}</td></tr>
+            <tr><th>Attached</th><td>{{ 'Yes' if last_sign.attached else 'No' }}</td></tr>
+            <tr><th>Timestamp (UTC)</th><td>{{ last_sign.timestamp_utc }}</td></tr>
+            <tr><th>Chain Embedded</th><td>{{ 'Yes' if last_sign.chain_embedded else 'No' }}</td></tr>
+          </table>
+        </div>
+        {% endif %}
+      </form>
+
+      <!-- Verification Form -->
+      <form action="{{ url_for('verify') }}" method="post" enctype="multipart/form-data">
+        <h2>Verify a signature</h2>
+        <label>Original file:</label><br/>
+        <input type="file" name="file" required /><br/>
+        <label>Signature (.p7s/.p7m):</label><br/>
+        <input type="file" name="sig" required /><br/>
+        <div><button class="btn secondary" type="submit">Verify</button></div>
+
+        {% if last_verify %}
+        <div class="metadata">
+          <h3>Last Verification Metadata</h3>
+          <table>
+            <tr><th>File</th><td>{{ last_verify.signed_file }}</td></tr>
+            <tr><th>Signature File</th><td>{{ last_verify.signature_file }}</td></tr>
+            <tr><th>Verified</th><td>{{ 'Yes' if last_verify.verified else 'No' }}</td></tr>
+            <tr><th>Checked At (UTC)</th><td>{{ last_verify.checked_at_utc }}</td></tr>
+          </table>
+
+          {% if last_verify.signer_certificates %}
+            <h4>Signer Certificates</h4>
+            {% for cert in last_verify.signer_certificates %}
+              <table>
+                <tr><th>Subject CN</th><td>{{ cert.subject_cn }}</td></tr>
+                <tr><th>Subject</th><td>{{ cert.subject }}</td></tr>
+                <tr><th>Issuer CN</th><td>{{ cert.issuer_cn }}</td></tr>
+                <tr><th>Issuer</th><td>{{ cert.issuer }}</td></tr>
+                <tr><th>Serial Number</th><td>{{ cert.serial_number }}</td></tr>
+                <tr><th>Valid From</th><td>{{ cert.not_before }}</td></tr>
+                <tr><th>Valid Until</th><td>{{ cert.not_after }}</td></tr>
+                <tr><th>Signature Algorithm</th><td>{{ cert.signature_algorithm }}</td></tr>
+              </table>
+              <br/>
+            {% endfor %}
+          {% endif %}
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+</body>
+</html>
